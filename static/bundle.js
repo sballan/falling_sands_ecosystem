@@ -1,0 +1,542 @@
+// src/constants.ts
+var DEFAULT_GRID_WIDTH = 256;
+var DEFAULT_GRID_HEIGHT = 256;
+var DEFAULT_CELL_SIZE = 3;
+var TARGET_TPS = 60;
+var TICK_MS = 1e3 / TARGET_TPS;
+var CHUNK_SIZE = 16;
+var AMBIENT_TEMPERATURE = 128;
+var DEFAULT_BRUSH_SIZE = 3;
+var BRUSH_DENSITY = 0.7;
+
+// src/grid/grid.ts
+var Grid = class {
+  width;
+  height;
+  size;
+  types;
+  variants;
+  updated;
+  temperatures;
+  lifetimes;
+  creatureIds;
+  chunksX;
+  chunksY;
+  dirtyChunks;
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+    this.size = width * height;
+    this.types = new Uint8Array(this.size);
+    this.variants = new Uint8Array(this.size);
+    this.updated = new Uint8Array(this.size);
+    this.temperatures = new Uint8Array(this.size).fill(AMBIENT_TEMPERATURE);
+    this.lifetimes = new Uint16Array(this.size);
+    this.creatureIds = new Uint16Array(this.size);
+    this.chunksX = Math.ceil(width / CHUNK_SIZE);
+    this.chunksY = Math.ceil(height / CHUNK_SIZE);
+    this.dirtyChunks = new Uint8Array(this.chunksX * this.chunksY).fill(1);
+  }
+  index(x, y) {
+    return y * this.width + x;
+  }
+  inBounds(x, y) {
+    return x >= 0 && x < this.width && y >= 0 && y < this.height;
+  }
+  getType(x, y) {
+    return this.types[this.index(x, y)];
+  }
+  setCell(x, y, type, variant) {
+    const i = this.index(x, y);
+    this.types[i] = type;
+    if (variant !== void 0) this.variants[i] = variant;
+    this.lifetimes[i] = 0;
+    this.markDirty(x, y);
+  }
+  isUpdated(x, y) {
+    return this.updated[this.index(x, y)] === 1;
+  }
+  markUpdated(x, y) {
+    this.updated[this.index(x, y)] = 1;
+  }
+  clearUpdated() {
+    this.updated.fill(0);
+  }
+  swap(x1, y1, x2, y2) {
+    const i1 = this.index(x1, y1);
+    const i2 = this.index(x2, y2);
+    let tmp;
+    tmp = this.types[i1];
+    this.types[i1] = this.types[i2];
+    this.types[i2] = tmp;
+    tmp = this.variants[i1];
+    this.variants[i1] = this.variants[i2];
+    this.variants[i2] = tmp;
+    tmp = this.temperatures[i1];
+    this.temperatures[i1] = this.temperatures[i2];
+    this.temperatures[i2] = tmp;
+    tmp = this.lifetimes[i1];
+    this.lifetimes[i1] = this.lifetimes[i2];
+    this.lifetimes[i2] = tmp;
+    this.updated[i1] = 1;
+    this.updated[i2] = 1;
+    this.markDirty(x1, y1);
+    this.markDirty(x2, y2);
+  }
+  markDirty(x, y) {
+    const cx = x / CHUNK_SIZE | 0;
+    const cy = y / CHUNK_SIZE | 0;
+    this.dirtyChunks[cy * this.chunksX + cx] = 1;
+  }
+  isChunkDirty(cx, cy) {
+    return this.dirtyChunks[cy * this.chunksX + cx] === 1;
+  }
+  clearDirtyChunks() {
+    this.dirtyChunks.fill(0);
+  }
+  markAllDirty() {
+    this.dirtyChunks.fill(1);
+  }
+  clear() {
+    this.types.fill(0);
+    this.variants.fill(0);
+    this.updated.fill(0);
+    this.temperatures.fill(AMBIENT_TEMPERATURE);
+    this.lifetimes.fill(0);
+    this.creatureIds.fill(0);
+    this.markAllDirty();
+  }
+};
+
+// src/elements/falling.ts
+function tryFall(grid2, x, y, rng, density) {
+  if (canDisplace(grid2, x, y + 1, density)) {
+    grid2.swap(x, y, x, y + 1);
+    return true;
+  }
+  const leftFirst = rng() < 0.5;
+  const dx1 = leftFirst ? -1 : 1;
+  const dx2 = leftFirst ? 1 : -1;
+  if (canDisplace(grid2, x + dx1, y + 1, density)) {
+    grid2.swap(x, y, x + dx1, y + 1);
+    return true;
+  }
+  if (canDisplace(grid2, x + dx2, y + 1, density)) {
+    grid2.swap(x, y, x + dx2, y + 1);
+    return true;
+  }
+  return false;
+}
+
+// src/elements/sand.ts
+var DENSITY = 3;
+function updateSand(grid2, x, y, rng) {
+  tryFall(grid2, x, y, rng, DENSITY);
+}
+
+// src/elements/water.ts
+var DENSITY2 = 2;
+function updateWater(grid2, x, y, rng) {
+  if (tryFall(grid2, x, y, rng, DENSITY2)) return;
+  const leftFirst = rng() < 0.5;
+  const dx1 = leftFirst ? -1 : 1;
+  const dx2 = leftFirst ? 1 : -1;
+  if (isEmpty(grid2, x + dx1, y)) {
+    grid2.swap(x, y, x + dx1, y);
+    return;
+  }
+  if (isEmpty(grid2, x + dx2, y)) {
+    grid2.swap(x, y, x + dx2, y);
+  }
+}
+
+// src/elements/registry.ts
+var ELEMENT_DEFS = {
+  [0 /* EMPTY */]: {
+    category: 0 /* EMPTY */,
+    density: 0,
+    color: [26, 26, 46],
+    colorVariation: 0,
+    update: null
+  },
+  [1 /* SAND */]: {
+    category: 2 /* POWDER */,
+    density: 3,
+    color: [194, 178, 128],
+    colorVariation: 15,
+    update: updateSand
+  },
+  [2 /* WATER */]: {
+    category: 3 /* LIQUID */,
+    density: 2,
+    color: [68, 136, 204],
+    colorVariation: 10,
+    update: updateWater
+  },
+  [3 /* STONE */]: {
+    category: 1 /* STATIC */,
+    density: 100,
+    color: [136, 136, 136],
+    colorVariation: 10,
+    update: null
+  },
+  [15 /* WALL */]: {
+    category: 1 /* STATIC */,
+    density: 100,
+    color: [68, 68, 68],
+    colorVariation: 0,
+    update: null
+  }
+};
+function isEmpty(grid2, x, y) {
+  return grid2.inBounds(x, y) && grid2.getType(x, y) === 0 /* EMPTY */;
+}
+function canDisplace(grid2, x, y, myDensity) {
+  if (!grid2.inBounds(x, y)) return false;
+  const targetType = grid2.getType(x, y);
+  if (targetType === 0 /* EMPTY */) return true;
+  const targetDef = ELEMENT_DEFS[targetType];
+  if (!targetDef) return false;
+  if (targetDef.category === 3 /* LIQUID */ && targetDef.density < myDensity) {
+    return true;
+  }
+  return false;
+}
+
+// src/rng.ts
+function createRNG(seed) {
+  return () => {
+    seed |= 0;
+    seed = seed + 1831565813 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// src/simulation.ts
+var Simulation = class {
+  grid;
+  rng;
+  tick = 0;
+  paused = false;
+  constructor(grid2, seed = 12345) {
+    this.grid = grid2;
+    this.rng = createRNG(seed);
+  }
+  step() {
+    if (this.paused) return;
+    const { grid: grid2, rng } = this;
+    grid2.clearUpdated();
+    const leftToRight = this.tick % 2 === 0;
+    for (let y = grid2.height - 1; y >= 0; y--) {
+      const xStart = leftToRight ? 0 : grid2.width - 1;
+      const xEnd = leftToRight ? grid2.width : -1;
+      const xStep = leftToRight ? 1 : -1;
+      for (let x = xStart; x !== xEnd; x += xStep) {
+        const type = grid2.getType(x, y);
+        if (type === 0 /* EMPTY */) continue;
+        if (grid2.isUpdated(x, y)) continue;
+        const def = ELEMENT_DEFS[type];
+        if (def?.update) {
+          def.update(grid2, x, y, rng);
+        }
+      }
+    }
+    this.tick++;
+  }
+};
+
+// src/render/renderer.ts
+var Renderer = class {
+  ctx;
+  grid;
+  cellSize;
+  imageData;
+  frameCount = 0;
+  lastFpsTime = 0;
+  fps = 0;
+  constructor(ctx2, grid2, cellSize) {
+    this.ctx = ctx2;
+    this.grid = grid2;
+    this.cellSize = cellSize;
+    const canvasWidth = grid2.width * cellSize;
+    const canvasHeight = grid2.height * cellSize;
+    ctx2.canvas.width = canvasWidth;
+    ctx2.canvas.height = canvasHeight;
+    this.imageData = ctx2.createImageData(canvasWidth, canvasHeight);
+    this.fillBackground();
+  }
+  fillBackground() {
+    const data = this.imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 26;
+      data[i + 1] = 26;
+      data[i + 2] = 46;
+      data[i + 3] = 255;
+    }
+  }
+  render() {
+    const { grid: grid2, cellSize, imageData } = this;
+    const data = imageData.data;
+    const canvasWidth = grid2.width * cellSize;
+    for (let cy = 0; cy < grid2.chunksY; cy++) {
+      for (let cx = 0; cx < grid2.chunksX; cx++) {
+        if (!grid2.isChunkDirty(cx, cy)) continue;
+        const startX = cx * CHUNK_SIZE;
+        const startY = cy * CHUNK_SIZE;
+        const endX = Math.min(startX + CHUNK_SIZE, grid2.width);
+        const endY = Math.min(startY + CHUNK_SIZE, grid2.height);
+        for (let y = startY; y < endY; y++) {
+          for (let x = startX; x < endX; x++) {
+            const type = grid2.getType(x, y);
+            const def = ELEMENT_DEFS[type];
+            if (!def) continue;
+            let [r, g, b] = def.color;
+            if (def.colorVariation > 0) {
+              const variant = grid2.variants[grid2.index(x, y)];
+              const offset = ((variant & 3) - 1.5) * def.colorVariation;
+              r = Math.max(0, Math.min(255, r + offset | 0));
+              g = Math.max(0, Math.min(255, g + offset | 0));
+              b = Math.max(0, Math.min(255, b + offset | 0));
+            }
+            const rowBase = y * cellSize;
+            const colBase = x * cellSize;
+            for (let dy = 0; dy < cellSize; dy++) {
+              for (let dx = 0; dx < cellSize; dx++) {
+                const idx = ((rowBase + dy) * canvasWidth + (colBase + dx)) * 4;
+                data[idx] = r;
+                data[idx + 1] = g;
+                data[idx + 2] = b;
+                data[idx + 3] = 255;
+              }
+            }
+          }
+        }
+      }
+    }
+    this.ctx.putImageData(imageData, 0, 0);
+    grid2.clearDirtyChunks();
+    this.frameCount++;
+    const now = performance.now();
+    if (now - this.lastFpsTime >= 1e3) {
+      this.fps = this.frameCount;
+      this.frameCount = 0;
+      this.lastFpsTime = now;
+    }
+  }
+};
+
+// src/ui/input.ts
+var InputHandler = class {
+  canvas;
+  grid;
+  cellSize;
+  rng;
+  isDrawing = false;
+  lastX = -1;
+  lastY = -1;
+  selectedElement = 1 /* SAND */;
+  brushSize;
+  constructor(canvas2, grid2, cellSize, rng, defaultBrushSize) {
+    this.canvas = canvas2;
+    this.grid = grid2;
+    this.cellSize = cellSize;
+    this.rng = rng;
+    this.brushSize = defaultBrushSize;
+    canvas2.addEventListener("mousedown", this.onMouseDown.bind(this));
+    canvas2.addEventListener("mousemove", this.onMouseMove.bind(this));
+    canvas2.addEventListener("mouseup", this.onMouseUp.bind(this));
+    canvas2.addEventListener("mouseleave", this.onMouseUp.bind(this));
+    canvas2.addEventListener("wheel", this.onWheel.bind(this), {
+      passive: false
+    });
+    canvas2.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas2.addEventListener("touchstart", this.onTouchStart.bind(this), {
+      passive: false
+    });
+    canvas2.addEventListener("touchmove", this.onTouchMove.bind(this), {
+      passive: false
+    });
+    canvas2.addEventListener("touchend", this.onMouseUp.bind(this));
+  }
+  canvasToGrid(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const x = Math.floor((clientX - rect.left) * scaleX / this.cellSize);
+    const y = Math.floor((clientY - rect.top) * scaleY / this.cellSize);
+    return [x, y];
+  }
+  paint(gx, gy) {
+    const { grid: grid2, brushSize, selectedElement, rng } = this;
+    const r = brushSize;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const x = gx + dx;
+        const y = gy + dy;
+        if (!grid2.inBounds(x, y)) continue;
+        if (selectedElement !== 0 /* EMPTY */ && selectedElement !== 3 /* STONE */ && selectedElement !== 15 /* WALL */) {
+          if (rng() > BRUSH_DENSITY) continue;
+        }
+        if (selectedElement !== 0 /* EMPTY */ && grid2.getType(x, y) !== 0 /* EMPTY */) {
+          continue;
+        }
+        grid2.setCell(x, y, selectedElement, rng() * 4 | 0);
+      }
+    }
+  }
+  paintLine(x1, y1, x2, y2) {
+    const dx = Math.abs(x2 - x1);
+    const dy = Math.abs(y2 - y1);
+    const steps = Math.max(dx, dy);
+    if (steps === 0) {
+      this.paint(x1, y1);
+      return;
+    }
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = Math.round(x1 + (x2 - x1) * t);
+      const y = Math.round(y1 + (y2 - y1) * t);
+      this.paint(x, y);
+    }
+  }
+  onMouseDown(e) {
+    this.isDrawing = true;
+    const [gx, gy] = this.canvasToGrid(e.clientX, e.clientY);
+    this.paint(gx, gy);
+    this.lastX = gx;
+    this.lastY = gy;
+  }
+  onMouseMove(e) {
+    if (!this.isDrawing) return;
+    const [gx, gy] = this.canvasToGrid(e.clientX, e.clientY);
+    if (this.lastX >= 0 && this.lastY >= 0) {
+      this.paintLine(this.lastX, this.lastY, gx, gy);
+    } else {
+      this.paint(gx, gy);
+    }
+    this.lastX = gx;
+    this.lastY = gy;
+  }
+  onMouseUp() {
+    this.isDrawing = false;
+    this.lastX = -1;
+    this.lastY = -1;
+  }
+  onTouchStart(e) {
+    e.preventDefault();
+    const touch = e.touches[0];
+    this.isDrawing = true;
+    const [gx, gy] = this.canvasToGrid(touch.clientX, touch.clientY);
+    this.paint(gx, gy);
+    this.lastX = gx;
+    this.lastY = gy;
+  }
+  onTouchMove(e) {
+    e.preventDefault();
+    if (!this.isDrawing) return;
+    const touch = e.touches[0];
+    const [gx, gy] = this.canvasToGrid(touch.clientX, touch.clientY);
+    if (this.lastX >= 0 && this.lastY >= 0) {
+      this.paintLine(this.lastX, this.lastY, gx, gy);
+    } else {
+      this.paint(gx, gy);
+    }
+    this.lastX = gx;
+    this.lastY = gy;
+  }
+  onWheel(e) {
+    e.preventDefault();
+    this.brushSize = e.deltaY < 0 ? Math.min(10, this.brushSize + 1) : Math.max(1, this.brushSize - 1);
+  }
+};
+
+// src/main.ts
+var canvas = document.getElementById("canvas");
+var ctx = canvas.getContext("2d");
+var grid = new Grid(DEFAULT_GRID_WIDTH, DEFAULT_GRID_HEIGHT);
+var simulation = new Simulation(grid);
+var renderer = new Renderer(ctx, grid, DEFAULT_CELL_SIZE);
+var input = new InputHandler(
+  canvas,
+  grid,
+  DEFAULT_CELL_SIZE,
+  createRNG(42),
+  DEFAULT_BRUSH_SIZE
+);
+setupUI();
+var lastTime = 0;
+var accumulator = 0;
+var tps = 0;
+var ticksThisSecond = 0;
+var lastTpsTime = 0;
+function gameLoop(time) {
+  const dt = time - lastTime;
+  lastTime = time;
+  accumulator += Math.min(dt, 100);
+  while (accumulator >= TICK_MS) {
+    simulation.step();
+    accumulator -= TICK_MS;
+    ticksThisSecond++;
+  }
+  renderer.render();
+  if (time - lastTpsTime >= 1e3) {
+    tps = ticksThisSecond;
+    ticksThisSecond = 0;
+    lastTpsTime = time;
+  }
+  requestAnimationFrame(gameLoop);
+}
+requestAnimationFrame((time) => {
+  lastTime = time;
+  lastTpsTime = time;
+  gameLoop(time);
+});
+function setupUI() {
+  const palette = document.getElementById("palette");
+  const elements = [
+    ["Sand", 1 /* SAND */, "#c2b280"],
+    ["Water", 2 /* WATER */, "#4488cc"],
+    ["Stone", 3 /* STONE */, "#888888"],
+    ["Wall", 15 /* WALL */, "#444444"],
+    ["Eraser", 0 /* EMPTY */, "#1a1a2e"]
+  ];
+  for (const [name, type, color] of elements) {
+    const btn = document.createElement("button");
+    btn.textContent = name;
+    btn.className = "element-btn";
+    btn.style.borderBottomColor = color;
+    btn.style.borderBottomWidth = "3px";
+    if (type === input.selectedElement) btn.classList.add("selected");
+    btn.addEventListener("click", () => {
+      input.selectedElement = type;
+      palette.querySelectorAll(".element-btn").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+    });
+    palette.appendChild(btn);
+  }
+  const playPauseBtn = document.getElementById("play-pause");
+  playPauseBtn.addEventListener("click", () => {
+    simulation.paused = !simulation.paused;
+    playPauseBtn.textContent = simulation.paused ? "Play" : "Pause";
+  });
+  document.getElementById("clear").addEventListener("click", () => {
+    grid.clear();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && e.target === document.body) {
+      e.preventDefault();
+      simulation.paused = !simulation.paused;
+      playPauseBtn.textContent = simulation.paused ? "Play" : "Pause";
+    }
+  });
+  const brushDisplay = document.getElementById("brush-size");
+  const statsDisplay = document.getElementById("stats");
+  setInterval(() => {
+    brushDisplay.textContent = `Brush: ${input.brushSize}`;
+    statsDisplay.textContent = `Tick: ${simulation.tick} | TPS: ${tps} | FPS: ${renderer.fps}`;
+  }, 200);
+}
+//# sourceMappingURL=bundle.js.map

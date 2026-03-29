@@ -1,0 +1,9 @@
+export const DEFAULT_GRID_WIDTH = 256;
+export const DEFAULT_GRID_HEIGHT = 256;
+export const DEFAULT_CELL_SIZE = 3;
+export const TARGET_TPS = 60;
+export const TICK_MS = 1000 / TARGET_TPS;
+export const CHUNK_SIZE = 16;
+export const AMBIENT_TEMPERATURE = 128;
+export const DEFAULT_BRUSH_SIZE = 3;
+export const BRUSH_DENSITY = 0.7;
