@@ -17,11 +17,7 @@ HOW TO USE THIS FILE
 
 ## In Progress
 
-### Phase 2: Fire, Smoke & Steam
-- Fire: duration, spread to flammable neighbors, produce smoke, rise
-- Smoke: rise, horizontal drift, dissipate after lifetime
-- Steam: rise, disperse, condense back to water
-- Temperature system: heat propagation, cooling toward ambient
+_(empty)_
 
 ---
 
@@ -190,6 +186,17 @@ HOW TO USE THIS FILE
 
 ## Done
 
+### Phase 2: Fire, Smoke & Steam (2026-03-28)
+- `fire.ts`: 20-40 tick lifetime, heats radius-2 cells, evaporates adjacent water to steam, produces smoke, slight upward float
+- `smoke.ts`: rises + drifts, dissipates after 40-80 ticks
+- `steam.ts`: rises + disperses, condenses to water when temp < 100 (0.5%/tick), dissipates after 80-160 ticks
+- `gas.ts`: shared `tryRise()` and `tickLifetime()` helpers
+- Temperature system: fire heats nearby cells +10/tick, all cells cool toward ambient by 1/tick
+- Water boils to steam at temp > 200
+- Fire flicker rendering (random color each frame from 3-color palette)
+- Fire added to UI palette
+- 10 new tests (28 total)
+
 ### Phase 1: Core Grid, Rendering, Input & Basic Elements (2026-03-28)
 - `server.ts`: esbuild bundling + watch + HTTP serving on port 8000
 - `static/index.html`: canvas, toolbar, status bar
@@ -215,3 +222,4 @@ with a date._
   else to go (due to bottom-to-top processing order, liquid moves sideways
   before heavier particles above get processed). This is acceptable behavior -
   sand sinks in contained pools naturally.
+- **2026-03-28**: Transient elements (fire, smoke, steam) reuse the `variants` field to store their random max lifetime. This means color variation is not available for these elements, which is fine since fire uses animated flicker and smoke/steam have minimal variation.
