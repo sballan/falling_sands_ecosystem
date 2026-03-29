@@ -1,6 +1,14 @@
 import { Grid } from "../grid/grid.ts";
+import { ElementType } from "../types.ts";
 import { ELEMENT_DEFS } from "../elements/registry.ts";
 import { CHUNK_SIZE } from "../constants.ts";
+
+// Fire flicker palette
+const FIRE_COLORS: [number, number, number][] = [
+  [255, 69, 0],    // #FF4500
+  [255, 140, 0],   // #FF8C00
+  [255, 215, 0],   // #FFD700
+];
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
@@ -55,14 +63,21 @@ export class Renderer {
             const def = ELEMENT_DEFS[type];
             if (!def) continue;
 
-            let [r, g, b] = def.color;
+            let r: number, g: number, b: number;
 
-            if (def.colorVariation > 0) {
-              const variant = grid.variants[grid.index(x, y)];
-              const offset = ((variant & 3) - 1.5) * def.colorVariation;
-              r = Math.max(0, Math.min(255, (r + offset) | 0));
-              g = Math.max(0, Math.min(255, (g + offset) | 0));
-              b = Math.max(0, Math.min(255, (b + offset) | 0));
+            // Fire flickers randomly each frame
+            if (type === ElementType.FIRE) {
+              const fc = FIRE_COLORS[(Math.random() * 3) | 0];
+              [r, g, b] = fc;
+            } else {
+              [r, g, b] = def.color;
+              if (def.colorVariation > 0) {
+                const variant = grid.variants[grid.index(x, y)];
+                const offset = ((variant & 3) - 1.5) * def.colorVariation;
+                r = Math.max(0, Math.min(255, (r + offset) | 0));
+                g = Math.max(0, Math.min(255, (g + offset) | 0));
+                b = Math.max(0, Math.min(255, (b + offset) | 0));
+              }
             }
 
             const rowBase = y * cellSize;

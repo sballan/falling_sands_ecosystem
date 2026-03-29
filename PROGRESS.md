@@ -17,18 +17,15 @@ HOW TO USE THIS FILE
 
 ## In Progress
 
-_(empty)_
-
----
-
-## Backlog
-
 ### Phase 2: Fire, Smoke & Steam
-
 - Fire: duration, spread to flammable neighbors, produce smoke, rise
 - Smoke: rise, horizontal drift, dissipate after lifetime
 - Steam: rise, disperse, condense back to water
 - Temperature system: heat propagation, cooling toward ambient
+
+---
+
+## Backlog
 
 ### Phase 2: Wood, Oil & Acid
 

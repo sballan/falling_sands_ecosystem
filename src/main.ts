@@ -73,6 +73,7 @@ function setupUI(): void {
     ["Water", ElementType.WATER, "#4488cc"],
     ["Stone", ElementType.STONE, "#888888"],
     ["Wall", ElementType.WALL, "#444444"],
+    ["Fire", ElementType.FIRE, "#ff4500"],
     ["Eraser", ElementType.EMPTY, "#1a1a2e"],
   ];
 

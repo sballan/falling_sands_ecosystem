@@ -2,6 +2,9 @@ import { ElementType, Category } from "../types.ts";
 import type { Grid } from "../grid/grid.ts";
 import { updateSand } from "./sand.ts";
 import { updateWater } from "./water.ts";
+import { updateFire } from "./fire.ts";
+import { updateSmoke } from "./smoke.ts";
+import { updateSteam } from "./steam.ts";
 
 export type UpdateFn = (
   grid: Grid,
@@ -53,6 +56,27 @@ export const ELEMENT_DEFS: Record<number, ElementDef> = {
     color: [68, 68, 68],
     colorVariation: 0,
     update: null,
+  },
+  [ElementType.FIRE]: {
+    category: Category.SPECIAL,
+    density: 0,
+    color: [255, 69, 0],
+    colorVariation: 0,
+    update: updateFire,
+  },
+  [ElementType.SMOKE]: {
+    category: Category.GAS,
+    density: 0,
+    color: [47, 47, 47],
+    colorVariation: 5,
+    update: updateSmoke,
+  },
+  [ElementType.STEAM]: {
+    category: Category.GAS,
+    density: 0,
+    color: [220, 220, 220],
+    colorVariation: 5,
+    update: updateSteam,
   },
 };
 

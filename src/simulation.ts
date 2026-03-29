@@ -2,6 +2,7 @@ import { Grid } from "./grid/grid.ts";
 import { ElementType } from "./types.ts";
 import { ELEMENT_DEFS } from "./elements/registry.ts";
 import { createRNG } from "./rng.ts";
+import { AMBIENT_TEMPERATURE } from "./constants.ts";
 
 export class Simulation {
   grid: Grid;
@@ -34,10 +35,25 @@ export class Simulation {
         if (type === ElementType.EMPTY) continue;
         if (grid.isUpdated(x, y)) continue;
 
+        // Fire always needs re-rendering (flicker animation)
+        if (type === ElementType.FIRE) {
+          grid.markDirty(x, y);
+        }
+
         const def = ELEMENT_DEFS[type];
         if (def?.update) {
           def.update(grid, x, y, rng);
         }
+      }
+    }
+
+    // Cool temperatures toward ambient
+    for (let i = 0; i < grid.size; i++) {
+      const t = grid.temperatures[i];
+      if (t > AMBIENT_TEMPERATURE) {
+        grid.temperatures[i] = t - 1;
+      } else if (t < AMBIENT_TEMPERATURE) {
+        grid.temperatures[i] = t + 1;
       }
     }
 

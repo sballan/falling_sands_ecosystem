@@ -136,7 +136,13 @@ function updateSand(grid2, x, y, rng) {
 
 // src/elements/water.ts
 var DENSITY2 = 2;
+var BOIL_TEMP = 200;
 function updateWater(grid2, x, y, rng) {
+  const temp = grid2.temperatures[grid2.index(x, y)];
+  if (temp > BOIL_TEMP) {
+    grid2.setCell(x, y, 10 /* STEAM */, rng() * 4 | 0);
+    return;
+  }
   if (tryFall(grid2, x, y, rng, DENSITY2)) return;
   const leftFirst = rng() < 0.5;
   const dx1 = leftFirst ? -1 : 1;
@@ -148,6 +154,107 @@ function updateWater(grid2, x, y, rng) {
   if (isEmpty(grid2, x + dx2, y)) {
     grid2.swap(x, y, x + dx2, y);
   }
+}
+
+// src/elements/gas.ts
+function tickLifetime(grid2, x, y, rng, minLife, maxLife) {
+  const i = grid2.index(x, y);
+  const life = grid2.lifetimes[i];
+  if (life === 0) {
+    grid2.lifetimes[i] = 1;
+    grid2.variants[i] = minLife + (rng() * (maxLife - minLife) | 0);
+  }
+  const limit = grid2.variants[i] || maxLife;
+  if (life > limit) {
+    grid2.setCell(x, y, 0 /* EMPTY */);
+    return true;
+  }
+  grid2.lifetimes[i] = life + 1;
+  return false;
+}
+function tryRise(grid2, x, y, rng) {
+  if (isEmpty(grid2, x, y - 1)) {
+    grid2.swap(x, y, x, y - 1);
+    return true;
+  }
+  const leftFirst = rng() < 0.5;
+  const dx1 = leftFirst ? -1 : 1;
+  const dx2 = leftFirst ? 1 : -1;
+  if (isEmpty(grid2, x + dx1, y - 1)) {
+    grid2.swap(x, y, x + dx1, y - 1);
+    return true;
+  }
+  if (isEmpty(grid2, x + dx2, y - 1)) {
+    grid2.swap(x, y, x + dx2, y - 1);
+    return true;
+  }
+  if (isEmpty(grid2, x + dx1, y)) {
+    grid2.swap(x, y, x + dx1, y);
+    return true;
+  }
+  if (isEmpty(grid2, x + dx2, y)) {
+    grid2.swap(x, y, x + dx2, y);
+    return true;
+  }
+  return false;
+}
+
+// src/elements/fire.ts
+var HEAT_RADIUS = 2;
+var HEAT_AMOUNT = 10;
+function updateFire(grid2, x, y, rng) {
+  if (tickLifetime(grid2, x, y, rng, 20, 40)) return;
+  for (let dy = -HEAT_RADIUS; dy <= HEAT_RADIUS; dy++) {
+    for (let dx = -HEAT_RADIUS; dx <= HEAT_RADIUS; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!grid2.inBounds(nx, ny)) continue;
+      const ni = grid2.index(nx, ny);
+      grid2.temperatures[ni] = Math.min(255, grid2.temperatures[ni] + HEAT_AMOUNT);
+    }
+  }
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!grid2.inBounds(nx, ny)) continue;
+      if (grid2.getType(nx, ny) === 2 /* WATER */) {
+        grid2.setCell(nx, ny, 10 /* STEAM */, rng() * 4 | 0);
+        grid2.markUpdated(nx, ny);
+        grid2.temperatures[grid2.index(nx, ny)] = AMBIENT_TEMPERATURE;
+        grid2.setCell(x, y, 0 /* EMPTY */);
+        return;
+      }
+    }
+  }
+  if (isEmpty(grid2, x, y - 1) && rng() < 0.3) {
+    grid2.setCell(x, y - 1, 11 /* SMOKE */, rng() * 4 | 0);
+    grid2.markUpdated(x, y - 1);
+  }
+  if (rng() < 0.1 && isEmpty(grid2, x, y - 1)) {
+    grid2.swap(x, y, x, y - 1);
+  }
+}
+
+// src/elements/smoke.ts
+function updateSmoke(grid2, x, y, rng) {
+  if (tickLifetime(grid2, x, y, rng, 40, 80)) return;
+  tryRise(grid2, x, y, rng);
+}
+
+// src/elements/steam.ts
+var CONDENSE_TEMP = 100;
+var CONDENSE_CHANCE = 5e-3;
+function updateSteam(grid2, x, y, rng) {
+  if (tickLifetime(grid2, x, y, rng, 80, 160)) return;
+  const temp = grid2.temperatures[grid2.index(x, y)];
+  if (temp < CONDENSE_TEMP && rng() < CONDENSE_CHANCE) {
+    grid2.setCell(x, y, 2 /* WATER */, rng() * 4 | 0);
+    return;
+  }
+  tryRise(grid2, x, y, rng);
 }
 
 // src/elements/registry.ts
@@ -186,6 +293,27 @@ var ELEMENT_DEFS = {
     color: [68, 68, 68],
     colorVariation: 0,
     update: null
+  },
+  [9 /* FIRE */]: {
+    category: 5 /* SPECIAL */,
+    density: 0,
+    color: [255, 69, 0],
+    colorVariation: 0,
+    update: updateFire
+  },
+  [11 /* SMOKE */]: {
+    category: 4 /* GAS */,
+    density: 0,
+    color: [47, 47, 47],
+    colorVariation: 5,
+    update: updateSmoke
+  },
+  [10 /* STEAM */]: {
+    category: 4 /* GAS */,
+    density: 0,
+    color: [220, 220, 220],
+    colorVariation: 5,
+    update: updateSteam
   }
 };
 function isEmpty(grid2, x, y) {
@@ -237,10 +365,21 @@ var Simulation = class {
         const type = grid2.getType(x, y);
         if (type === 0 /* EMPTY */) continue;
         if (grid2.isUpdated(x, y)) continue;
+        if (type === 9 /* FIRE */) {
+          grid2.markDirty(x, y);
+        }
         const def = ELEMENT_DEFS[type];
         if (def?.update) {
           def.update(grid2, x, y, rng);
         }
+      }
+    }
+    for (let i = 0; i < grid2.size; i++) {
+      const t = grid2.temperatures[i];
+      if (t > AMBIENT_TEMPERATURE) {
+        grid2.temperatures[i] = t - 1;
+      } else if (t < AMBIENT_TEMPERATURE) {
+        grid2.temperatures[i] = t + 1;
       }
     }
     this.tick++;
@@ -248,6 +387,14 @@ var Simulation = class {
 };
 
 // src/render/renderer.ts
+var FIRE_COLORS = [
+  [255, 69, 0],
+  // #FF4500
+  [255, 140, 0],
+  // #FF8C00
+  [255, 215, 0]
+  // #FFD700
+];
 var Renderer = class {
   ctx;
   grid;
@@ -292,13 +439,19 @@ var Renderer = class {
             const type = grid2.getType(x, y);
             const def = ELEMENT_DEFS[type];
             if (!def) continue;
-            let [r, g, b] = def.color;
-            if (def.colorVariation > 0) {
-              const variant = grid2.variants[grid2.index(x, y)];
-              const offset = ((variant & 3) - 1.5) * def.colorVariation;
-              r = Math.max(0, Math.min(255, r + offset | 0));
-              g = Math.max(0, Math.min(255, g + offset | 0));
-              b = Math.max(0, Math.min(255, b + offset | 0));
+            let r, g, b;
+            if (type === 9 /* FIRE */) {
+              const fc = FIRE_COLORS[Math.random() * 3 | 0];
+              [r, g, b] = fc;
+            } else {
+              [r, g, b] = def.color;
+              if (def.colorVariation > 0) {
+                const variant = grid2.variants[grid2.index(x, y)];
+                const offset = ((variant & 3) - 1.5) * def.colorVariation;
+                r = Math.max(0, Math.min(255, r + offset | 0));
+                g = Math.max(0, Math.min(255, g + offset | 0));
+                b = Math.max(0, Math.min(255, b + offset | 0));
+              }
             }
             const rowBase = y * cellSize;
             const colBase = x * cellSize;
@@ -501,6 +654,7 @@ function setupUI() {
     ["Water", 2 /* WATER */, "#4488cc"],
     ["Stone", 3 /* STONE */, "#888888"],
     ["Wall", 15 /* WALL */, "#444444"],
+    ["Fire", 9 /* FIRE */, "#ff4500"],
     ["Eraser", 0 /* EMPTY */, "#1a1a2e"]
   ];
   for (const [name, type, color] of elements) {
