@@ -23,13 +23,6 @@ _(empty)_
 
 ## Backlog
 
-### Phase 2: Wood, Oil & Acid
-
-- Wood: static, flammable, burns to ash
-- Oil: liquid, floats on water, highly flammable
-- Acid: liquid, dissolves materials, self-depletes
-- Ash: light powder, result of combustion
-
 ### Phase 2: Soil, Seeds & Plant Growth
 
 - Soil: powder, supports plant growth, can be fertilized
@@ -185,6 +178,16 @@ _(empty)_
 ---
 
 ## Done
+
+### Phase 2: Wood, Oil & Acid (2026-03-29)
+- `wood.ts`: static, ignites from adjacent fire (5%/tick) or high temp, burns 60-120 ticks then becomes ash
+- `oil.ts`: liquid density 1 (floats on water), ignites from fire (50%/tick) or high temp
+- `acid.ts`: liquid density 2, dissolves sand/stone/wood/organic/soil/salt/ash at varying rates, 50% self-depletion
+- `ash.ts`: powder density 1, falls slower than sand (30% skip rate)
+- Shared `updateLiquid()` extracted to `falling.ts` (used by water, oil, acid)
+- Shared `hasAdjacentType()` helper in registry
+- Wood, Oil, Acid added to UI palette
+- 10 new tests (38 total)
 
 ### Phase 2: Fire, Smoke & Steam (2026-03-28)
 - `fire.ts`: 20-40 tick lifetime, heats radius-2 cells, evaporates adjacent water to steam, produces smoke, slight upward float

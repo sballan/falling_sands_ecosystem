@@ -1,5 +1,5 @@
 import type { Grid } from "../grid/grid.ts";
-import { canDisplace } from "./registry.ts";
+import { canDisplace, isEmpty } from "./registry.ts";
 
 /**
  * Shared falling logic for powders and liquids.
@@ -33,4 +33,31 @@ export function tryFall(
   }
 
   return false;
+}
+
+/**
+ * Shared liquid behavior: fall, then flow horizontally.
+ * Used by water, oil, acid.
+ */
+export function updateLiquid(
+  grid: Grid,
+  x: number,
+  y: number,
+  rng: () => number,
+  density: number,
+): void {
+  if (tryFall(grid, x, y, rng, density)) return;
+
+  const leftFirst = rng() < 0.5;
+  const dx1 = leftFirst ? -1 : 1;
+  const dx2 = leftFirst ? 1 : -1;
+
+  if (isEmpty(grid, x + dx1, y)) {
+    grid.swap(x, y, x + dx1, y);
+    return;
+  }
+
+  if (isEmpty(grid, x + dx2, y)) {
+    grid.swap(x, y, x + dx2, y);
+  }
 }

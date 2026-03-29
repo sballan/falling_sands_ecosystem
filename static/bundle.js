@@ -127,6 +127,19 @@ function tryFall(grid2, x, y, rng, density) {
   }
   return false;
 }
+function updateLiquid(grid2, x, y, rng, density) {
+  if (tryFall(grid2, x, y, rng, density)) return;
+  const leftFirst = rng() < 0.5;
+  const dx1 = leftFirst ? -1 : 1;
+  const dx2 = leftFirst ? 1 : -1;
+  if (isEmpty(grid2, x + dx1, y)) {
+    grid2.swap(x, y, x + dx1, y);
+    return;
+  }
+  if (isEmpty(grid2, x + dx2, y)) {
+    grid2.swap(x, y, x + dx2, y);
+  }
+}
 
 // src/elements/sand.ts
 var DENSITY = 3;
@@ -143,17 +156,7 @@ function updateWater(grid2, x, y, rng) {
     grid2.setCell(x, y, 10 /* STEAM */, rng() * 4 | 0);
     return;
   }
-  if (tryFall(grid2, x, y, rng, DENSITY2)) return;
-  const leftFirst = rng() < 0.5;
-  const dx1 = leftFirst ? -1 : 1;
-  const dx2 = leftFirst ? 1 : -1;
-  if (isEmpty(grid2, x + dx1, y)) {
-    grid2.swap(x, y, x + dx1, y);
-    return;
-  }
-  if (isEmpty(grid2, x + dx2, y)) {
-    grid2.swap(x, y, x + dx2, y);
-  }
+  updateLiquid(grid2, x, y, rng, DENSITY2);
 }
 
 // src/elements/gas.ts
@@ -257,6 +260,83 @@ function updateSteam(grid2, x, y, rng) {
   tryRise(grid2, x, y, rng);
 }
 
+// src/elements/wood.ts
+var IGNITION_CHANCE = 0.05;
+var BURN_MIN = 60;
+var BURN_MAX = 120;
+function updateWood(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  if (grid2.lifetimes[i] > 0) {
+    if (tickLifetime(grid2, x, y, rng, BURN_MIN, BURN_MAX)) {
+      grid2.setCell(x, y, 12 /* ASH */, rng() * 4 | 0);
+      return;
+    }
+    grid2.temperatures[i] = 255;
+    return;
+  }
+  if (hasAdjacentType(grid2, x, y, 9 /* FIRE */) && rng() < IGNITION_CHANCE) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  if (grid2.temperatures[i] > 220 && rng() < IGNITION_CHANCE) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+  }
+}
+
+// src/elements/oil.ts
+var DENSITY3 = 1;
+var IGNITION_CHANCE2 = 0.5;
+function updateOil(grid2, x, y, rng) {
+  if (hasAdjacentType(grid2, x, y, 9 /* FIRE */) && rng() < IGNITION_CHANCE2) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  if (grid2.temperatures[grid2.index(x, y)] > 220 && rng() < IGNITION_CHANCE2) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  updateLiquid(grid2, x, y, rng, DENSITY3);
+}
+
+// src/elements/acid.ts
+var DENSITY4 = 2;
+var SELF_DEPLETE_CHANCE = 0.5;
+var DISSOLVE_CHANCE = {
+  [1 /* SAND */]: 0.01,
+  [3 /* STONE */]: 2e-3,
+  [4 /* WOOD */]: 0.05,
+  [16 /* ORGANIC_MATTER */]: 0.1,
+  [5 /* SOIL */]: 0.01,
+  [6 /* SALT */]: 0.05,
+  [12 /* ASH */]: 0.05
+};
+function updateAcid(grid2, x, y, rng) {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!grid2.inBounds(nx, ny)) continue;
+      const chance = DISSOLVE_CHANCE[grid2.getType(nx, ny)];
+      if (chance !== void 0 && rng() < chance) {
+        grid2.setCell(nx, ny, 0 /* EMPTY */);
+        if (rng() < SELF_DEPLETE_CHANCE) {
+          grid2.setCell(x, y, 0 /* EMPTY */);
+          return;
+        }
+      }
+    }
+  }
+  updateLiquid(grid2, x, y, rng, DENSITY4);
+}
+
+// src/elements/ash.ts
+var DENSITY5 = 1;
+function updateAsh(grid2, x, y, rng) {
+  if (rng() < 0.3) return;
+  tryFall(grid2, x, y, rng, DENSITY5);
+}
+
 // src/elements/registry.ts
 var ELEMENT_DEFS = {
   [0 /* EMPTY */]: {
@@ -314,10 +394,49 @@ var ELEMENT_DEFS = {
     color: [220, 220, 220],
     colorVariation: 5,
     update: updateSteam
+  },
+  [4 /* WOOD */]: {
+    category: 1 /* STATIC */,
+    density: 100,
+    color: [139, 90, 43],
+    colorVariation: 10,
+    update: updateWood
+  },
+  [7 /* OIL */]: {
+    category: 3 /* LIQUID */,
+    density: 1,
+    color: [61, 43, 31],
+    colorVariation: 5,
+    update: updateOil
+  },
+  [8 /* ACID */]: {
+    category: 3 /* LIQUID */,
+    density: 2,
+    color: [57, 255, 20],
+    colorVariation: 10,
+    update: updateAcid
+  },
+  [12 /* ASH */]: {
+    category: 2 /* POWDER */,
+    density: 1,
+    color: [176, 176, 176],
+    colorVariation: 10,
+    update: updateAsh
   }
 };
 function isEmpty(grid2, x, y) {
   return grid2.inBounds(x, y) && grid2.getType(x, y) === 0 /* EMPTY */;
+}
+function hasAdjacentType(grid2, x, y, type) {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (grid2.inBounds(nx, ny) && grid2.getType(nx, ny) === type) return true;
+    }
+  }
+  return false;
 }
 function canDisplace(grid2, x, y, myDensity) {
   if (!grid2.inBounds(x, y)) return false;
@@ -653,8 +772,11 @@ function setupUI() {
     ["Sand", 1 /* SAND */, "#c2b280"],
     ["Water", 2 /* WATER */, "#4488cc"],
     ["Stone", 3 /* STONE */, "#888888"],
+    ["Wood", 4 /* WOOD */, "#8b5a2b"],
+    ["Oil", 7 /* OIL */, "#3d2b1f"],
     ["Wall", 15 /* WALL */, "#444444"],
     ["Fire", 9 /* FIRE */, "#ff4500"],
+    ["Acid", 8 /* ACID */, "#39ff14"],
     ["Eraser", 0 /* EMPTY */, "#1a1a2e"]
   ];
   for (const [name, type, color] of elements) {

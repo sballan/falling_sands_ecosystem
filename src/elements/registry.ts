@@ -5,6 +5,10 @@ import { updateWater } from "./water.ts";
 import { updateFire } from "./fire.ts";
 import { updateSmoke } from "./smoke.ts";
 import { updateSteam } from "./steam.ts";
+import { updateWood } from "./wood.ts";
+import { updateOil } from "./oil.ts";
+import { updateAcid } from "./acid.ts";
+import { updateAsh } from "./ash.ts";
 
 export type UpdateFn = (
   grid: Grid,
@@ -78,10 +82,56 @@ export const ELEMENT_DEFS: Record<number, ElementDef> = {
     colorVariation: 5,
     update: updateSteam,
   },
+  [ElementType.WOOD]: {
+    category: Category.STATIC,
+    density: 100,
+    color: [139, 90, 43],
+    colorVariation: 10,
+    update: updateWood,
+  },
+  [ElementType.OIL]: {
+    category: Category.LIQUID,
+    density: 1,
+    color: [61, 43, 31],
+    colorVariation: 5,
+    update: updateOil,
+  },
+  [ElementType.ACID]: {
+    category: Category.LIQUID,
+    density: 2,
+    color: [57, 255, 20],
+    colorVariation: 10,
+    update: updateAcid,
+  },
+  [ElementType.ASH]: {
+    category: Category.POWDER,
+    density: 1,
+    color: [176, 176, 176],
+    colorVariation: 10,
+    update: updateAsh,
+  },
 };
 
 export function isEmpty(grid: Grid, x: number, y: number): boolean {
   return grid.inBounds(x, y) && grid.getType(x, y) === ElementType.EMPTY;
+}
+
+/** Check if any adjacent cell (8-directional) is a given type. */
+export function hasAdjacentType(
+  grid: Grid,
+  x: number,
+  y: number,
+  type: ElementType,
+): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (grid.inBounds(nx, ny) && grid.getType(nx, ny) === type) return true;
+    }
+  }
+  return false;
 }
 
 export function canDisplace(
