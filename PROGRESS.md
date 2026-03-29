@@ -17,20 +17,7 @@ HOW TO USE THIS FILE
 
 ## In Progress
 
-### Phase 1: Core Grid, Rendering, Input & Basic Elements
-
-- `server.ts` with esbuild bundling + file watching + HTTP serving
-- `static/index.html` with canvas, toolbar, status bar
-- `deno.json` tasks: `dev` (watch + serve), `build` (one-shot), `test`
-- `src/grid/grid.ts`: parallel typed arrays, chunk dirty tracking
-- `src/rng.ts`: mulberry32 seeded PRNG
-- `src/render/renderer.ts`: ImageData-based dirty-chunk rendering
-- `src/ui/input.ts`: mouse + touch, circular brush, line interpolation
-- `src/elements/`: Sand, Water, Stone, Wall with density displacement
-- `src/simulation.ts`: bottom-to-top update with alternating horizontal scan
-- `src/main.ts`: game loop, UI wiring
-- 18 unit tests passing
-- **Needs browser verification via `deno task dev`**
+_(empty)_
 
 ---
 
@@ -206,7 +193,19 @@ HOW TO USE THIS FILE
 
 ## Done
 
-_(nothing completed yet)_
+### Phase 1: Core Grid, Rendering, Input & Basic Elements (2026-03-28)
+- `server.ts`: esbuild bundling + watch + HTTP serving on port 8000
+- `static/index.html`: canvas, toolbar, status bar
+- `deno.json` tasks: `dev`, `build`, `test`
+- Grid with parallel typed arrays, 16x16 chunk dirty tracking
+- Seeded PRNG (mulberry32)
+- ImageData renderer with dirty-chunk optimization, color variation
+- Mouse + touch input, circular brush, line interpolation, scroll-to-resize
+- Sand, Water, Stone, Wall elements with density displacement
+- Shared `falling.ts` for powder/liquid fall logic
+- Bottom-to-top simulation with alternating horizontal scan
+- 18 unit tests passing
+- Verified in browser via Puppeteer MCP
 
 ---
 
