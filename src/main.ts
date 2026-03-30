@@ -71,9 +71,12 @@ function setupUI(): void {
   const elements: [string, ElementType, string][] = [
     ["Sand", ElementType.SAND, "#c2b280"],
     ["Water", ElementType.WATER, "#4488cc"],
+    ["Soil", ElementType.SOIL, "#6b4423"],
     ["Stone", ElementType.STONE, "#888888"],
     ["Wood", ElementType.WOOD, "#8b5a2b"],
     ["Oil", ElementType.OIL, "#3d2b1f"],
+    ["Salt", ElementType.SALT, "#f0f0f0"],
+    ["Seed", ElementType.SEED, "#556b2f"],
     ["Wall", ElementType.WALL, "#444444"],
     ["Fire", ElementType.FIRE, "#ff4500"],
     ["Acid", ElementType.ACID, "#39ff14"],

@@ -78,6 +78,12 @@ export class Renderer {
                 g = Math.max(0, Math.min(255, (g + offset) | 0));
                 b = Math.max(0, Math.min(255, (b + offset) | 0));
               }
+              // Fertilized soil is darker
+              if (type === ElementType.SOIL && grid.lifetimes[grid.index(x, y)] >= 30) {
+                r = Math.max(0, (r * 0.6) | 0);
+                g = Math.max(0, (g * 0.6) | 0);
+                b = Math.max(0, (b * 0.6) | 0);
+              }
             }
 
             const rowBase = y * cellSize;

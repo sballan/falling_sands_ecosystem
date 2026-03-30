@@ -23,14 +23,6 @@ _(empty)_
 
 ## Backlog
 
-### Phase 2: Soil, Seeds & Plant Growth
-
-- Soil: powder, supports plant growth, can be fertilized
-- Seed: powder, germinates on watered soil
-- Plant: cellular automata growth (upward with branching)
-- Plant produces seeds periodically
-- Salt: powder, dissolves in water
-
 ### Phase 2: Wall, Organic Matter & Waste
 
 - Wall: indestructible static element
@@ -179,6 +171,15 @@ _(empty)_
 
 ## Done
 
+### Phase 2: Soil, Seeds & Plant Growth (2026-03-29)
+- `soil.ts`: powder density 3, fertilizes when adjacent to water (30 ticks), spreads to neighbor soil (8%/tick), darker render when fertilized
+- `seed.ts`: powder density 3, germinates on soil with water nearby or on fertilized soil (30-60 ticks), single-placement brush
+- `plant.ts`: grows from fertilized soil, tip-only growth (interior cells with 3+ plant neighbors stop), vertical growth decays slowly (halflife 300 ticks), horizontal decays fast (halflife 80 ticks), grows through seeds, flammable (2%/tick), mature plants produce seeds
+- `salt.ts`: powder density 3, dissolves adjacent to water (10%/tick)
+- `hasTypeInRadius()` helper in registry
+- Soil, Salt, Seed added to UI palette
+- 8 new tests (46 total)
+
 ### Phase 2: Wood, Oil & Acid (2026-03-29)
 - `wood.ts`: static, ignites from adjacent fire (5%/tick) or high temp, burns 60-120 ticks then becomes ash
 - `oil.ts`: liquid density 1 (floats on water), ignites from fire (50%/tick) or high temp
@@ -226,3 +227,4 @@ with a date._
   before heavier particles above get processed). This is acceptable behavior -
   sand sinks in contained pools naturally.
 - **2026-03-28**: Transient elements (fire, smoke, steam) reuse the `variants` field to store their random max lifetime. This means color variation is not available for these elements, which is fine since fire uses animated flicker and smoke/steam have minimal variation.
+- **2026-03-29**: Plant growth uses tip-only growth (cells with 3+ plant neighbors are interior and stop growing) to create tree-like shapes instead of blobs. Growth requires fertilized soil below, not direct water proximity. Soil fertilization uses the `lifetimes` field (>=30 = fertilized), rendered 40% darker. Fertilized soil is the key resource for plant growth — water's role is to fertilize soil, not directly feed plants.

@@ -67,8 +67,12 @@ export class InputHandler {
         const y = gy + dy;
         if (!grid.inBounds(x, y)) continue;
 
+        // Seeds place one at a time at the cursor center
+        if (selectedElement === ElementType.SEED) {
+          if (dx !== 0 || dy !== 0) continue;
+        }
         // Sparse fill for natural look (except eraser and statics)
-        if (
+        else if (
           selectedElement !== ElementType.EMPTY &&
           selectedElement !== ElementType.STONE &&
           selectedElement !== ElementType.WALL

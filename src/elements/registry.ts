@@ -9,6 +9,10 @@ import { updateWood } from "./wood.ts";
 import { updateOil } from "./oil.ts";
 import { updateAcid } from "./acid.ts";
 import { updateAsh } from "./ash.ts";
+import { updateSoil } from "./soil.ts";
+import { updateSalt } from "./salt.ts";
+import { updateSeed } from "./seed.ts";
+import { updatePlant } from "./plant.ts";
 
 export type UpdateFn = (
   grid: Grid,
@@ -110,10 +114,58 @@ export const ELEMENT_DEFS: Record<number, ElementDef> = {
     colorVariation: 10,
     update: updateAsh,
   },
+  [ElementType.SOIL]: {
+    category: Category.POWDER,
+    density: 3,
+    color: [107, 68, 35],
+    colorVariation: 10,
+    update: updateSoil,
+  },
+  [ElementType.SALT]: {
+    category: Category.POWDER,
+    density: 3,
+    color: [240, 240, 240],
+    colorVariation: 5,
+    update: updateSalt,
+  },
+  [ElementType.SEED]: {
+    category: Category.POWDER,
+    density: 3,
+    color: [85, 107, 47],
+    colorVariation: 5,
+    update: updateSeed,
+  },
+  [ElementType.PLANT]: {
+    category: Category.STATIC,
+    density: 100,
+    color: [34, 139, 34],
+    colorVariation: 15,
+    update: updatePlant,
+  },
 };
 
 export function isEmpty(grid: Grid, x: number, y: number): boolean {
   return grid.inBounds(x, y) && grid.getType(x, y) === ElementType.EMPTY;
+}
+
+/** Check if a given element type exists within a radius. */
+export function hasTypeInRadius(
+  grid: Grid,
+  x: number,
+  y: number,
+  radius: number,
+  type: ElementType,
+): boolean {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      if (dx * dx + dy * dy > radius * radius) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (grid.inBounds(nx, ny) && grid.getType(nx, ny) === type) return true;
+    }
+  }
+  return false;
 }
 
 /** Check if any adjacent cell (8-directional) is a given type. */

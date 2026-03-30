@@ -337,6 +337,155 @@ function updateAsh(grid2, x, y, rng) {
   tryFall(grid2, x, y, rng, DENSITY5);
 }
 
+// src/elements/soil.ts
+var DENSITY6 = 3;
+var FERTILIZE_TICKS = 30;
+var SPREAD_CHANCE = 0.08;
+function isFertilized(grid2, x, y) {
+  return grid2.getType(x, y) === 5 /* SOIL */ && grid2.lifetimes[grid2.index(x, y)] >= FERTILIZE_TICKS;
+}
+function updateSoil(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  const life = grid2.lifetimes[i];
+  if (life < FERTILIZE_TICKS) {
+    let nearWater = false;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!grid2.inBounds(nx, ny)) continue;
+        const t = grid2.getType(nx, ny);
+        if (t === 2 /* WATER */) {
+          nearWater = true;
+          break;
+        }
+        if (t === 5 /* SOIL */ && grid2.lifetimes[grid2.index(nx, ny)] >= FERTILIZE_TICKS) {
+          if (rng() < SPREAD_CHANCE) {
+            nearWater = true;
+            break;
+          }
+        }
+      }
+      if (nearWater) break;
+    }
+    if (nearWater) {
+      grid2.lifetimes[i] = life + 1;
+      if (grid2.lifetimes[i] >= FERTILIZE_TICKS) {
+        grid2.markDirty(x, y);
+      }
+    }
+  }
+  tryFall(grid2, x, y, rng, DENSITY6);
+}
+
+// src/elements/salt.ts
+var DENSITY7 = 3;
+var DISSOLVE_CHANCE2 = 0.1;
+function updateSalt(grid2, x, y, rng) {
+  if (hasAdjacentType(grid2, x, y, 2 /* WATER */) && rng() < DISSOLVE_CHANCE2) {
+    grid2.setCell(x, y, 0 /* EMPTY */);
+    return;
+  }
+  tryFall(grid2, x, y, rng, DENSITY7);
+}
+
+// src/elements/seed.ts
+var DENSITY8 = 3;
+var GERMINATE_MIN = 30;
+var GERMINATE_MAX = 60;
+function updateSeed(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  const onSoil = grid2.inBounds(x, y + 1) && grid2.getType(x, y + 1) === 5 /* SOIL */;
+  const canGrow = onSoil && (hasTypeInRadius(grid2, x, y, 2, 2 /* WATER */) || isFertilized(grid2, x, y + 1));
+  if (canGrow) {
+    grid2.lifetimes[i]++;
+    const target = GERMINATE_MIN + (grid2.variants[i] & 3) / 3 * (GERMINATE_MAX - GERMINATE_MIN);
+    if (grid2.lifetimes[i] > target) {
+      grid2.setCell(x, y, 14 /* PLANT */, rng() * 4 | 0);
+      return;
+    }
+  } else {
+    grid2.lifetimes[i] = 0;
+  }
+  tryFall(grid2, x, y, rng, DENSITY8);
+}
+
+// src/elements/plant.ts
+var BASE_GROWTH_CHANCE = 0.15;
+var VERTICAL_HALFLIFE = 300;
+var HORIZONTAL_HALFLIFE = 80;
+var SEED_PRODUCTION_CHANCE = 0.02;
+var IGNITION_CHANCE3 = 0.02;
+var MAX_PLANT_NEIGHBORS = 3;
+function countPlantNeighbors(grid2, x, y) {
+  let count = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      if (grid2.inBounds(x + dx, y + dy) && grid2.getType(x + dx, y + dy) === 14 /* PLANT */) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+function updatePlant(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  if (hasAdjacentType(grid2, x, y, 9 /* FIRE */) && rng() < IGNITION_CHANCE3) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  if (grid2.temperatures[i] > 220 && rng() < IGNITION_CHANCE3) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  let hasFertilizedSoil = false;
+  for (let cy = y + 1; cy < Math.min(y + 40, grid2.height); cy++) {
+    const t = grid2.getType(x, cy);
+    if (t === 5 /* SOIL */) {
+      if (grid2.lifetimes[grid2.index(x, cy)] >= 30) hasFertilizedSoil = true;
+      break;
+    }
+    if (t !== 14 /* PLANT */ && t !== 0 /* EMPTY */) break;
+  }
+  if (!hasFertilizedSoil) return;
+  const age = grid2.lifetimes[i];
+  grid2.lifetimes[i] = Math.min(age + 1, 65535);
+  if (age > 200 && rng() < SEED_PRODUCTION_CHANCE) {
+    const dx = rng() < 0.5 ? -1 : 1;
+    if (isEmpty(grid2, x + dx, y)) {
+      grid2.setCell(x + dx, y, 13 /* SEED */, rng() * 4 | 0);
+    }
+  }
+  if (countPlantNeighbors(grid2, x, y) > MAX_PLANT_NEIGHBORS) return;
+  const verticalChance = BASE_GROWTH_CHANCE * Math.pow(0.5, age / VERTICAL_HALFLIFE);
+  const horizontalChance = BASE_GROWTH_CHANCE * Math.pow(0.5, age / HORIZONTAL_HALFLIFE);
+  const roll = rng();
+  let gx = x;
+  let gy = y;
+  let chance;
+  if (roll < 0.6) {
+    gy = y - 1;
+    chance = verticalChance;
+  } else if (roll < 0.8) {
+    gy = y - 1;
+    gx = x + (rng() < 0.5 ? -1 : 1);
+    chance = (verticalChance + horizontalChance) / 2;
+  } else {
+    gx = x + (rng() < 0.5 ? -1 : 1);
+    chance = horizontalChance;
+  }
+  if (rng() > chance) return;
+  if (grid2.inBounds(gx, gy)) {
+    const target = grid2.getType(gx, gy);
+    if (target === 0 /* EMPTY */ || target === 13 /* SEED */) {
+      grid2.setCell(gx, gy, 14 /* PLANT */, rng() * 4 | 0);
+      grid2.markUpdated(gx, gy);
+    }
+  }
+}
+
 // src/elements/registry.ts
 var ELEMENT_DEFS = {
   [0 /* EMPTY */]: {
@@ -422,10 +571,50 @@ var ELEMENT_DEFS = {
     color: [176, 176, 176],
     colorVariation: 10,
     update: updateAsh
+  },
+  [5 /* SOIL */]: {
+    category: 2 /* POWDER */,
+    density: 3,
+    color: [107, 68, 35],
+    colorVariation: 10,
+    update: updateSoil
+  },
+  [6 /* SALT */]: {
+    category: 2 /* POWDER */,
+    density: 3,
+    color: [240, 240, 240],
+    colorVariation: 5,
+    update: updateSalt
+  },
+  [13 /* SEED */]: {
+    category: 2 /* POWDER */,
+    density: 3,
+    color: [85, 107, 47],
+    colorVariation: 5,
+    update: updateSeed
+  },
+  [14 /* PLANT */]: {
+    category: 1 /* STATIC */,
+    density: 100,
+    color: [34, 139, 34],
+    colorVariation: 15,
+    update: updatePlant
   }
 };
 function isEmpty(grid2, x, y) {
   return grid2.inBounds(x, y) && grid2.getType(x, y) === 0 /* EMPTY */;
+}
+function hasTypeInRadius(grid2, x, y, radius, type) {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      if (dx * dx + dy * dy > radius * radius) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (grid2.inBounds(nx, ny) && grid2.getType(nx, ny) === type) return true;
+    }
+  }
+  return false;
 }
 function hasAdjacentType(grid2, x, y, type) {
   for (let dy = -1; dy <= 1; dy++) {
@@ -571,6 +760,11 @@ var Renderer = class {
                 g = Math.max(0, Math.min(255, g + offset | 0));
                 b = Math.max(0, Math.min(255, b + offset | 0));
               }
+              if (type === 5 /* SOIL */ && grid2.lifetimes[grid2.index(x, y)] >= 30) {
+                r = Math.max(0, r * 0.6 | 0);
+                g = Math.max(0, g * 0.6 | 0);
+                b = Math.max(0, b * 0.6 | 0);
+              }
             }
             const rowBase = y * cellSize;
             const colBase = x * cellSize;
@@ -649,7 +843,9 @@ var InputHandler = class {
         const x = gx + dx;
         const y = gy + dy;
         if (!grid2.inBounds(x, y)) continue;
-        if (selectedElement !== 0 /* EMPTY */ && selectedElement !== 3 /* STONE */ && selectedElement !== 15 /* WALL */) {
+        if (selectedElement === 13 /* SEED */) {
+          if (dx !== 0 || dy !== 0) continue;
+        } else if (selectedElement !== 0 /* EMPTY */ && selectedElement !== 3 /* STONE */ && selectedElement !== 15 /* WALL */) {
           if (rng() > BRUSH_DENSITY) continue;
         }
         if (selectedElement !== 0 /* EMPTY */ && grid2.getType(x, y) !== 0 /* EMPTY */) {
@@ -771,9 +967,12 @@ function setupUI() {
   const elements = [
     ["Sand", 1 /* SAND */, "#c2b280"],
     ["Water", 2 /* WATER */, "#4488cc"],
+    ["Soil", 5 /* SOIL */, "#6b4423"],
     ["Stone", 3 /* STONE */, "#888888"],
     ["Wood", 4 /* WOOD */, "#8b5a2b"],
     ["Oil", 7 /* OIL */, "#3d2b1f"],
+    ["Salt", 6 /* SALT */, "#f0f0f0"],
+    ["Seed", 13 /* SEED */, "#556b2f"],
     ["Wall", 15 /* WALL */, "#444444"],
     ["Fire", 9 /* FIRE */, "#ff4500"],
     ["Acid", 8 /* ACID */, "#39ff14"],
