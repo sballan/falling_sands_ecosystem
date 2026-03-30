@@ -10,6 +10,8 @@ const DISSOLVE_CHANCE: Partial<Record<ElementType, number>> = {
   [ElementType.STONE]: 0.002,
   [ElementType.WOOD]: 0.05,
   [ElementType.ORGANIC_MATTER]: 0.1,
+  [ElementType.WASTE]: 0.08,
+  [ElementType.PLANT]: 0.05,
   [ElementType.SOIL]: 0.01,
   [ElementType.SALT]: 0.05,
   [ElementType.ASH]: 0.05,

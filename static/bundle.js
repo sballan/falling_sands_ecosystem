@@ -306,6 +306,8 @@ var DISSOLVE_CHANCE = {
   [3 /* STONE */]: 2e-3,
   [4 /* WOOD */]: 0.05,
   [16 /* ORGANIC_MATTER */]: 0.1,
+  [17 /* WASTE */]: 0.08,
+  [14 /* PLANT */]: 0.05,
   [5 /* SOIL */]: 0.01,
   [6 /* SALT */]: 0.05,
   [12 /* ASH */]: 0.05
@@ -486,6 +488,61 @@ function updatePlant(grid2, x, y, rng) {
   }
 }
 
+// src/elements/organic_matter.ts
+var DENSITY9 = 2;
+var DECAY_MIN = 200;
+var DECAY_RANGE = 200;
+var IGNITION_CHANCE4 = 0.05;
+function updateOrganicMatter(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  const life = grid2.lifetimes[i];
+  grid2.lifetimes[i] = life + 1;
+  if (life >= DECAY_MIN && rng() < 1 / DECAY_RANGE) {
+    grid2.setCell(x, y, 5 /* SOIL */, rng() * 4 | 0);
+    return;
+  }
+  if (hasAdjacentType(grid2, x, y, 9 /* FIRE */) && rng() < IGNITION_CHANCE4) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  if (grid2.temperatures[i] > 220 && rng() < IGNITION_CHANCE4) {
+    grid2.setCell(x, y, 9 /* FIRE */);
+    return;
+  }
+  tryFall(grid2, x, y, rng, DENSITY9);
+}
+
+// src/elements/waste.ts
+var DENSITY10 = 2;
+var DECAY_MIN2 = 300;
+var DECAY_RANGE2 = 200;
+var FERTILIZE_THRESHOLD = 30;
+function updateWaste(grid2, x, y, rng) {
+  const i = grid2.index(x, y);
+  const life = grid2.lifetimes[i];
+  grid2.lifetimes[i] = life + 1;
+  if (life >= DECAY_MIN2 && rng() < 1 / DECAY_RANGE2) {
+    grid2.setCell(x, y, 5 /* SOIL */, rng() * 4 | 0);
+    return;
+  }
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!grid2.inBounds(nx, ny)) continue;
+      if (grid2.getType(nx, ny) === 5 /* SOIL */) {
+        const si = grid2.index(nx, ny);
+        if (grid2.lifetimes[si] < FERTILIZE_THRESHOLD) {
+          grid2.lifetimes[si] = FERTILIZE_THRESHOLD;
+          grid2.markDirty(nx, ny);
+        }
+      }
+    }
+  }
+  tryFall(grid2, x, y, rng, DENSITY10);
+}
+
 // src/elements/registry.ts
 var ELEMENT_DEFS = {
   [0 /* EMPTY */]: {
@@ -599,6 +656,20 @@ var ELEMENT_DEFS = {
     color: [34, 139, 34],
     colorVariation: 15,
     update: updatePlant
+  },
+  [16 /* ORGANIC_MATTER */]: {
+    category: 2 /* POWDER */,
+    density: 2,
+    color: [74, 55, 40],
+    colorVariation: 10,
+    update: updateOrganicMatter
+  },
+  [17 /* WASTE */]: {
+    category: 2 /* POWDER */,
+    density: 2,
+    color: [92, 64, 51],
+    colorVariation: 8,
+    update: updateWaste
   }
 };
 function isEmpty(grid2, x, y) {
@@ -974,6 +1045,8 @@ function setupUI() {
     ["Salt", 6 /* SALT */, "#f0f0f0"],
     ["Seed", 13 /* SEED */, "#556b2f"],
     ["Wall", 15 /* WALL */, "#444444"],
+    ["Organic", 16 /* ORGANIC_MATTER */, "#4a3728"],
+    ["Waste", 17 /* WASTE */, "#5c4033"],
     ["Fire", 9 /* FIRE */, "#ff4500"],
     ["Acid", 8 /* ACID */, "#39ff14"],
     ["Eraser", 0 /* EMPTY */, "#1a1a2e"]

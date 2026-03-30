@@ -78,6 +78,8 @@ function setupUI(): void {
     ["Salt", ElementType.SALT, "#f0f0f0"],
     ["Seed", ElementType.SEED, "#556b2f"],
     ["Wall", ElementType.WALL, "#444444"],
+    ["Organic", ElementType.ORGANIC_MATTER, "#4a3728"],
+    ["Waste", ElementType.WASTE, "#5c4033"],
     ["Fire", ElementType.FIRE, "#ff4500"],
     ["Acid", ElementType.ACID, "#39ff14"],
     ["Eraser", ElementType.EMPTY, "#1a1a2e"],

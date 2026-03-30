@@ -23,20 +23,6 @@ _(empty)_
 
 ## Backlog
 
-### Phase 2: Wall, Organic Matter & Waste
-
-- Wall: indestructible static element
-- Organic matter: powder, decays to soil over time
-- Waste: powder, fertilizes soil, decays to soil
-- Complete all element interaction matrix
-
-### Phase 2: Element Palette UI
-
-- Row of colored squares for each placeable element
-- Click to select active brush element
-- Visual highlight on selected element
-- Eraser tool (paints EMPTY)
-
 ### Phase 3: Creature Data Structure & Manager
 
 - Creature class with all properties (id, species, position, vitals, genes, body
@@ -170,6 +156,18 @@ _(empty)_
 ---
 
 ## Done
+
+### Phase 2: Wall, Organic Matter & Waste (2026-03-29)
+- `organic_matter.ts`: powder density 2, decays to soil after 200-400 ticks, flammable (5%/tick from fire or high temp), dissolved by acid (10%)
+- `waste.ts`: powder density 2, immediately fertilizes adjacent soil, decays to soil after 300-500 ticks
+- Wall already implemented (static, indestructible) — confirmed immune to acid and fire via tests
+- Added waste (8%) and plant (5%) to acid dissolve table
+- Organic Matter and Waste added to UI palette
+- 12 new tests (58 total)
+
+### Phase 2: Element Palette UI (2026-03-29)
+- Already implemented in Phase 1: colored buttons for all elements, click-to-select with highlight, eraser tool
+- No additional work needed — marked as complete
 
 ### Phase 2: Soil, Seeds & Plant Growth (2026-03-29)
 - `soil.ts`: powder density 3, fertilizes when adjacent to water (30 ticks), spreads to neighbor soil (8%/tick), darker render when fertilized

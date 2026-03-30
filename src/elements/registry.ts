@@ -13,6 +13,8 @@ import { updateSoil } from "./soil.ts";
 import { updateSalt } from "./salt.ts";
 import { updateSeed } from "./seed.ts";
 import { updatePlant } from "./plant.ts";
+import { updateOrganicMatter } from "./organic_matter.ts";
+import { updateWaste } from "./waste.ts";
 
 export type UpdateFn = (
   grid: Grid,
@@ -141,6 +143,20 @@ export const ELEMENT_DEFS: Record<number, ElementDef> = {
     color: [34, 139, 34],
     colorVariation: 15,
     update: updatePlant,
+  },
+  [ElementType.ORGANIC_MATTER]: {
+    category: Category.POWDER,
+    density: 2,
+    color: [74, 55, 40],
+    colorVariation: 10,
+    update: updateOrganicMatter,
+  },
+  [ElementType.WASTE]: {
+    category: Category.POWDER,
+    density: 2,
+    color: [92, 64, 51],
+    colorVariation: 8,
+    update: updateWaste,
   },
 };
 
